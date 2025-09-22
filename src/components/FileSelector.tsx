@@ -25,16 +25,25 @@ export function FileSelector({ files, selectedFile, onFileSelect, onFileUploaded
   const [uploadSuccess, setUploadSuccess] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  /**
+   * Validates VCF file before upload
+   * Supports files up to 4GB in size
+   */
   const validateVCFFile = (file: File): string | null => {
     // Validar extensión
-    if (!file.name.toLowerCase().endsWith('.vcf')) {
-      return 'El archivo debe tener extensión .vcf';
+    const validExtensions = ['.vcf', '.vcf.gz'];
+    const hasValidExtension = validExtensions.some(ext => 
+      file.name.toLowerCase().endsWith(ext)
+    );
+    
+    if (!hasValidExtension) {
+      return 'El archivo debe tener extensión .vcf o .vcf.gz';
     }
     
-    // Validar tamaño (máximo 100MB)
-    const maxSize = 100 * 1024 * 1024; // 100MB
+    // Validar tamaño (máximo 4GB)
+    const maxSize = 4 * 1024 * 1024 * 1024; // 4GB
     if (file.size > maxSize) {
-      return 'El archivo es demasiado grande. Máximo 100MB permitido.';
+      return 'El archivo es demasiado grande. Máximo 4GB permitido.';
     }
     
     // Validar tamaño mínimo
@@ -43,6 +52,17 @@ export function FileSelector({ files, selectedFile, onFileSelect, onFileUploaded
     }
     
     return null;
+  };
+
+  /**
+   * Formats file size in human readable format
+   */
+  const formatFileSize = (bytes: number): string => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
   const handleFileUpload = async (file: File) => {
@@ -60,11 +80,22 @@ export function FileSelector({ files, selectedFile, onFileSelect, onFileUploaded
       setIsUploading(true);
       setUploadProgress(0);
       
+      // Mostrar información sobre archivos grandes
+      const fileSize = formatFileSize(file.size);
+      const isLargeFile = file.size > 500 * 1024 * 1024; // 500MB
+      
+      if (isLargeFile) {
+        setUploadSuccess(`Procesando archivo grande (${fileSize}). Esto puede tomar varios minutos...`);
+      }
+      
       const result = await apiService.uploadFile(file, (progress) => {
         setUploadProgress(progress);
       });
       
-      setUploadSuccess(`Archivo "${file.name}" subido exitosamente. ${result.total_genes} genes procesados.`);
+      setUploadSuccess(
+        `Archivo "${file.name}" (${fileSize}) subido exitosamente. ` +
+        `${result.total_genes} genes procesados.`
+      );
       
       // Notificar al componente padre
       if (onFileUploaded) {
@@ -75,7 +106,9 @@ export function FileSelector({ files, selectedFile, onFileSelect, onFileUploaded
       onFileSelect(file.name);
       
     } catch (error: any) {
-      const errorMessage = error.response?.data?.detail || 'Error al subir el archivo';
+      const errorMessage = error.response?.data?.detail || 
+        error.message || 
+        'Error al subir el archivo';
       setUploadError(errorMessage);
     } finally {
       setIsUploading(false);
@@ -141,7 +174,7 @@ export function FileSelector({ files, selectedFile, onFileSelect, onFileUploaded
           <input
             ref={fileInputRef}
             type="file"
-            accept=".vcf"
+            accept=".vcf,.vcf.gz"
             onChange={handleFileInputChange}
             className="hidden"
             disabled={isUploading}
@@ -151,14 +184,28 @@ export function FileSelector({ files, selectedFile, onFileSelect, onFileUploaded
             <div className="space-y-4">
               <Loader2 className="w-12 h-12 text-blue-600 mx-auto animate-spin" />
               <div className="space-y-2">
-                <p className="text-sm text-gray-600">Subiendo archivo...</p>
-                <div className="w-full bg-gray-200 rounded-full h-2">
+                <p className="text-sm text-gray-600">
+                  {uploadProgress < 100 ? 'Subiendo archivo...' : 'Procesando archivo...'}
+                </p>
+                <div className="w-full bg-gray-200 rounded-full h-3">
                   <div 
-                    className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+                    className={`h-3 rounded-full transition-all duration-300 ${
+                      uploadProgress < 100 ? 'bg-blue-600' : 'bg-green-600'
+                    }`}
                     style={{ width: `${uploadProgress}%` }}
                   />
                 </div>
-                <p className="text-xs text-gray-500">{uploadProgress}% completado</p>
+                <div className="flex justify-between text-xs text-gray-500">
+                  <span>{uploadProgress}% completado</span>
+                  {uploadProgress === 100 && (
+                    <span className="text-orange-600">Procesando en el servidor...</span>
+                  )}
+                </div>
+                {uploadProgress < 100 && (
+                  <p className="text-xs text-gray-400">
+                    Para archivos grandes, mantén la conexión estable
+                  </p>
+                )}
               </div>
             </div>
           ) : (
@@ -169,7 +216,10 @@ export function FileSelector({ files, selectedFile, onFileSelect, onFileUploaded
                   Haz clic para subir o arrastra un archivo VCF
                 </p>
                 <p className="text-xs text-gray-600">
-                  Máximo 100MB - Solo archivos .vcf
+                  Máximo 4GB - Archivos .vcf y .vcf.gz soportados
+                </p>
+                <p className="text-xs text-gray-500">
+                  Archivos grandes pueden tomar varios minutos en procesarse
                 </p>
               </div>
             </div>

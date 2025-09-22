@@ -67,7 +67,9 @@ class ApiService {
   constructor() {
     this.axios = axios.create({
       baseURL: API_BASE_URL,
-      timeout: 30000, // 30 seconds timeout
+      timeout: 0, // Sin timeout para archivos grandes
+      maxContentLength: 4294967296, // 4GB en bytes
+      maxBodyLength: 4294967296, // 4GB en bytes
       headers: {
         'Content-Type': 'application/json',
       },
@@ -196,8 +198,19 @@ class ApiService {
     return response.data;
   }
 
-  // Métodos para manejo de archivos
+  /**
+   * Upload a VCF file with support for large files (up to 4GB)
+   * @param file - The VCF file to upload
+   * @param onProgress - Optional callback for upload progress tracking
+   * @returns Promise with upload response containing file information
+   */
   async uploadFile(file: File, onProgress?: (progress: number) => void): Promise<UploadResponse> {
+    // Validate file size (4GB limit)
+    const maxSize = 4 * 1024 * 1024 * 1024; // 4GB in bytes
+    if (file.size > maxSize) {
+      throw new Error('El archivo excede el límite máximo de 4GB');
+    }
+
     const formData = new FormData();
     formData.append('file', file);
 
@@ -205,6 +218,9 @@ class ApiService {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
+      timeout: 0, // Sin timeout para archivos grandes
+      maxContentLength: maxSize,
+      maxBodyLength: maxSize,
       onUploadProgress: (progressEvent) => {
         if (progressEvent.total && onProgress) {
           const progress = Math.round((progressEvent.loaded * 100) / progressEvent.total);

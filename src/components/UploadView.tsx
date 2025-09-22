@@ -43,9 +43,10 @@ export function UploadView() {
         <h2 className="text-lg font-medium text-blue-900 mb-3">Sobre los archivos VCF</h2>
         <div className="text-sm text-blue-800 space-y-2">
           <p>• Los archivos VCF (Variant Call Format) contienen información sobre variaciones genéticas</p>
-          <p>• Formatos soportados: .vcf</p>
-          <p>• Tamaño máximo: 100MB por archivo</p>
-          <p>• Los archivos serán procesados automáticamente para extraer información genética</p>
+          <p>• Formatos soportados: .vcf, .vcf.gz</p>
+          <p>• Tamaño máximo: 4GB por archivo</p>
+          <p>• Los archivos grandes pueden tomar varios minutos en procesarse</p>
+          <p>• Recomendamos una conexión estable para archivos superiores a 500MB</p>
         </div>
       </div>
 
