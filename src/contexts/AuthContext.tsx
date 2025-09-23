@@ -117,7 +117,7 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
 interface AuthContextType {
   state: AuthState;
   login: (username: string, password: string) => Promise<void>;
-  register: (username: string, password: string) => Promise<void>;
+  register: (username: string, password: string) => Promise<{ requiresVerification: boolean; email: string }>;
   verifySecurityKey: (email: string, securityKey: string) => Promise<void>;
   requestSecurityKey: (email: string) => Promise<void>;
   logout: () => void;
@@ -204,7 +204,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
     try {
       dispatch({ type: 'SET_LOADING', payload: true });
       await apiService.register(username, password);
+      
+      // Después del registro exitoso, el usuario necesita verificar su email
+      // Retornamos un objeto con información para manejar la redirección
       dispatch({ type: 'SET_LOADING', payload: false });
+      return { requiresVerification: true, email: username };
     } catch (error: any) {
       const errorMessage = error.response?.data?.detail || 'Error al registrarse';
       dispatch({ type: 'LOGIN_FAILURE', payload: errorMessage });
