@@ -8,10 +8,10 @@ import {
   Loader2,
   FileDown 
 } from 'lucide-react';
-import { apiService } from '../services/api';
+import { apiService, FileInfo } from '../services/api';
 
 interface FileSelectorProps {
-  files: string[];
+  files: FileInfo[];
   selectedFile: string;
   onFileSelect: (fileName: string) => void;
   onFileUploaded?: (fileName: string) => void;
@@ -272,9 +272,9 @@ export function FileSelector({ files, selectedFile, onFileSelect, onFileUploaded
               className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
             >
               <option value="">Seleccionar archivo</option>
-              {files.map((fileName) => (
-                <option key={fileName} value={fileName}>
-                  {fileName}
+              {files.map((fileInfo) => (
+                <option key={fileInfo.collection_name} value={fileInfo.collection_name}>
+                  {fileInfo.original_filename}
                 </option>
               ))}
             </select>
