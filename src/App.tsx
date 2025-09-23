@@ -86,8 +86,23 @@ function UnauthenticatedApp() {
         return (
           <RegisterForm
             onBackToLogin={() => setCurrentView('login')}
-            onRegisterSuccess={() => {
+            onRegisterSuccess={(email) => {
+              setVerificationEmail(email);
+              setCurrentView('verification');
+            }}
+          />
+        );
+      case 'verification':
+        return (
+          <VerificationForm
+            email={verificationEmail}
+            onVerificationSuccess={() => {
               setCurrentView('login');
+              setVerificationEmail('');
+            }}
+            onBackToLogin={() => {
+              setCurrentView('login');
+              setVerificationEmail('');
             }}
           />
         );
