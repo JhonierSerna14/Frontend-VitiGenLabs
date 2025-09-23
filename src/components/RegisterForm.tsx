@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 
 interface RegisterFormProps {
   onBackToLogin: () => void;
-  onRegisterSuccess?: () => void;
+  onRegisterSuccess?: (email: string) => void;
 }
 
 export function RegisterForm({ onBackToLogin, onRegisterSuccess }: RegisterFormProps) {
@@ -69,11 +69,11 @@ export function RegisterForm({ onBackToLogin, onRegisterSuccess }: RegisterFormP
     }
 
     try {
-      await register(username.trim(), password);
+      const result = await register(username.trim(), password);
       setIsSuccess(true);
       setTimeout(() => {
-        if (onRegisterSuccess) {
-          onRegisterSuccess();
+        if (onRegisterSuccess && result.requiresVerification) {
+          onRegisterSuccess(result.email);
         } else {
           onBackToLogin();
         }
@@ -122,7 +122,7 @@ export function RegisterForm({ onBackToLogin, onRegisterSuccess }: RegisterFormP
         </div>
         <h2 className="text-2xl font-bold text-center mb-4 text-green-600">¡Registro Exitoso!</h2>
         <p className="text-center text-gray-600 mb-6">
-          Tu cuenta ha sido creada correctamente. Serás redirigido al login en breve.
+          Tu cuenta ha sido creada correctamente. Te enviaremos un código de verificación a tu email para confirmar tu cuenta.
         </p>
         <div className="flex justify-center">
           <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
