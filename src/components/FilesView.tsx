@@ -10,14 +10,7 @@ import {
   AlertTriangle,
   Loader2
 } from 'lucide-react';
-import { apiService } from '../services/api';
-
-interface FileInfo {
-  name: string;
-  size?: number;
-  uploadDate?: string;
-  geneCount?: number;
-}
+import { apiService, FileInfo } from '../services/api';
 
 interface FilesViewProps {
   onViewChange: (view: string) => void;
@@ -28,6 +21,7 @@ export function FilesView({ onViewChange }: FilesViewProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>('');
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     loadFiles();
@@ -37,16 +31,7 @@ export function FilesView({ onViewChange }: FilesViewProps) {
     try {
       setIsLoading(true);
       setError('');
-      const fileNames = await apiService.getUploadedFiles();
-      
-      // Por ahora solo tenemos los nombres, en el futuro podrías obtener más información
-      const fileInfos: FileInfo[] = fileNames.map(name => ({
-        name,
-        uploadDate: new Date().toISOString(), // Placeholder
-        geneCount: Math.floor(Math.random() * 10000) + 1000, // Placeholder
-        size: Math.floor(Math.random() * 50) * 1024 * 1024, // Placeholder
-      }));
-      
+      const fileInfos = await apiService.getUploadedFiles();
       setFiles(fileInfos);
     } catch (error) {
       console.error('Error al cargar archivos:', error);
@@ -56,12 +41,12 @@ export function FilesView({ onViewChange }: FilesViewProps) {
     }
   };
 
-  const handleFileSelect = (fileName: string) => {
+  const handleFileSelect = (collectionName: string) => {
     const newSelected = new Set(selectedFiles);
-    if (newSelected.has(fileName)) {
-      newSelected.delete(fileName);
+    if (newSelected.has(collectionName)) {
+      newSelected.delete(collectionName);
     } else {
-      newSelected.add(fileName);
+      newSelected.add(collectionName);
     }
     setSelectedFiles(newSelected);
   };
@@ -70,7 +55,49 @@ export function FilesView({ onViewChange }: FilesViewProps) {
     if (selectedFiles.size === files.length) {
       setSelectedFiles(new Set());
     } else {
-      setSelectedFiles(new Set(files.map(f => f.name)));
+      setSelectedFiles(new Set(files.map(f => f.collection_name)));
+    }
+  };
+
+  const handleDeleteFile = async (collectionName: string) => {
+    if (!confirm(`¿Estás seguro de que quieres eliminar el archivo "${files.find(f => f.collection_name === collectionName)?.original_filename}"?`)) {
+      return;
+    }
+
+    try {
+      setIsDeleting(true);
+      await apiService.deleteFile(collectionName);
+      await loadFiles(); // Recargar la lista
+      setSelectedFiles(new Set()); // Limpiar selección
+    } catch (error) {
+      console.error('Error al eliminar archivo:', error);
+      setError('Error al eliminar el archivo');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleDeleteSelected = async () => {
+    if (selectedFiles.size === 0) return;
+
+    const selectedFileNames = Array.from(selectedFiles).map(collectionName => 
+      files.find(f => f.collection_name === collectionName)?.original_filename
+    ).filter(Boolean);
+
+    if (!confirm(`¿Estás seguro de que quieres eliminar ${selectedFiles.size} archivo(s)?\n${selectedFileNames.join(', ')}`)) {
+      return;
+    }
+
+    try {
+      setIsDeleting(true);
+      await apiService.deleteMultipleFiles(Array.from(selectedFiles));
+      await loadFiles(); // Recargar la lista
+      setSelectedFiles(new Set()); // Limpiar selección
+    } catch (error) {
+      console.error('Error al eliminar archivos:', error);
+      setError('Error al eliminar los archivos seleccionados');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -157,7 +184,7 @@ export function FilesView({ onViewChange }: FilesViewProps) {
             <div className="ml-4">
               <p className="text-sm font-medium text-gray-600">Espacio Total</p>
               <p className="text-2xl font-bold text-gray-900">
-                {formatFileSize(files.reduce((acc, file) => acc + (file.size || 0), 0))}
+                {formatFileSize(files.reduce((acc, file) => acc + (file.file_size || 0), 0))}
               </p>
             </div>
           </div>
@@ -169,7 +196,7 @@ export function FilesView({ onViewChange }: FilesViewProps) {
             <div className="ml-4">
               <p className="text-sm font-medium text-gray-600">Genes Totales</p>
               <p className="text-2xl font-bold text-gray-900">
-                {files.reduce((acc, file) => acc + (file.geneCount || 0), 0).toLocaleString()}
+                {files.reduce((acc, file) => acc + (file.total_genes || 0), 0).toLocaleString()}
               </p>
             </div>
           </div>
@@ -208,7 +235,11 @@ export function FilesView({ onViewChange }: FilesViewProps) {
                       <Download className="w-4 h-4" />
                       <span>Descargar ({selectedFiles.size})</span>
                     </button>
-                    <button className="flex items-center space-x-1 px-3 py-1 text-sm text-red-600 hover:text-red-700">
+                    <button 
+                      onClick={handleDeleteSelected}
+                      disabled={isDeleting}
+                      className="flex items-center space-x-1 px-3 py-1 text-sm text-red-600 hover:text-red-700 disabled:opacity-50"
+                    >
                       <Trash2 className="w-4 h-4" />
                       <span>Eliminar ({selectedFiles.size})</span>
                     </button>
@@ -254,13 +285,13 @@ export function FilesView({ onViewChange }: FilesViewProps) {
               </thead>
               <tbody className="divide-y divide-gray-200">
                 {files.map((file) => (
-                  <tr key={file.name} className="hover:bg-gray-50">
+                  <tr key={file.collection_name} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <input
                           type="checkbox"
-                          checked={selectedFiles.has(file.name)}
-                          onChange={() => handleFileSelect(file.name)}
+                          checked={selectedFiles.has(file.collection_name)}
+                          onChange={() => handleFileSelect(file.collection_name)}
                           className="mr-3 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
                         <div className="flex items-center space-x-3">
@@ -268,22 +299,22 @@ export function FilesView({ onViewChange }: FilesViewProps) {
                             <FileText className="w-4 h-4 text-green-600" />
                           </div>
                           <div>
-                            <p className="text-sm font-medium text-gray-900">{file.name}</p>
+                            <p className="text-sm font-medium text-gray-900">{file.original_filename}</p>
                             <p className="text-xs text-gray-500">Archivo VCF</p>
                           </div>
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {formatFileSize(file.size)}
+                      {formatFileSize(file.file_size)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {file.geneCount?.toLocaleString() || 'N/A'}
+                      {file.total_genes?.toLocaleString() || 'N/A'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       <div className="flex items-center space-x-1">
                         <Calendar className="w-4 h-4 text-gray-400" />
-                        <span>{formatDate(file.uploadDate)}</span>
+                        <span>{formatDate(file.upload_date)}</span>
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
@@ -299,7 +330,11 @@ export function FilesView({ onViewChange }: FilesViewProps) {
                           <Download className="w-3 h-3" />
                           <span>Descargar</span>
                         </button>
-                        <button className="flex items-center space-x-1 px-3 py-1 text-red-600 hover:text-red-700 border border-red-200 rounded hover:bg-red-50">
+                        <button 
+                          onClick={() => handleDeleteFile(file.collection_name)}
+                          disabled={isDeleting}
+                          className="flex items-center space-x-1 px-3 py-1 text-red-600 hover:text-red-700 border border-red-200 rounded hover:bg-red-50 disabled:opacity-50"
+                        >
                           <Trash2 className="w-3 h-3" />
                           <span>Eliminar</span>
                         </button>
