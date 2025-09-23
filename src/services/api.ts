@@ -57,6 +57,18 @@ export interface UploadResponse {
 }
 
 /**
+ * File information interface
+ */
+export interface FileInfo {
+  collection_name: string;
+  original_filename: string;
+  upload_date: string;
+  file_size: number;
+  total_genes: number;
+  user_email: string;
+}
+
+/**
  * Centralized API service for VitiGenLabs application
  * Handles authentication, file operations, and gene search
  */
@@ -231,8 +243,24 @@ class ApiService {
     return response.data;
   }
 
-  async getUploadedFiles(): Promise<string[]> {
-    const response: AxiosResponse<string[]> = await this.axios.get('/upload/uploaded-files');
+  async getUploadedFiles(): Promise<FileInfo[]> {
+    const response: AxiosResponse<FileInfo[]> = await this.axios.get('/upload/uploaded-files');
+    return response.data;
+  }
+
+  async deleteFile(collectionName: string): Promise<{ message: string; deleted_collection: string }> {
+    const response = await this.axios.delete(`/upload/delete-file/${collectionName}`);
+    return response.data;
+  }
+
+  async deleteMultipleFiles(collectionNames: string[]): Promise<{ 
+    message: string; 
+    deleted_files: string[]; 
+    failed_files: Array<{ collection_name: string; error: string }> 
+  }> {
+    const response = await this.axios.delete('/upload/delete-files', {
+      data: collectionNames
+    });
     return response.data;
   }
 
@@ -241,15 +269,36 @@ class ApiService {
     search?: string,
     page: number = 1,
     perPage: number = 25,
-    collectionName?: string
+    collectionName?: string,
+    sortBy?: string,
+    sortOrder: string = 'asc'
   ): Promise<GeneSearchResponse> {
     const params = new URLSearchParams();
     if (search) params.append('search', search);
     params.append('page', page.toString());
     params.append('per_page', perPage.toString());
     if (collectionName) params.append('collection_name', collectionName);
+    if (sortBy) params.append('sort_by', sortBy);
+    params.append('sort_order', sortOrder);
 
     const response: AxiosResponse<GeneSearchResponse> = await this.axios.get(`/search/?${params.toString()}`);
+    return response.data;
+  }
+
+  async getAllGenes(
+    collectionName: string,
+    page: number = 1,
+    perPage: number = 25,
+    sortBy?: string,
+    sortOrder: string = 'asc'
+  ): Promise<GeneSearchResponse> {
+    const params = new URLSearchParams();
+    params.append('page', page.toString());
+    params.append('per_page', perPage.toString());
+    if (sortBy) params.append('sort_by', sortBy);
+    params.append('sort_order', sortOrder);
+
+    const response: AxiosResponse<GeneSearchResponse> = await this.axios.get(`/search/all-data/${collectionName}?${params.toString()}`);
     return response.data;
   }
 

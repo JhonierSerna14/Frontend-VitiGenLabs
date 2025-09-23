@@ -41,7 +41,7 @@ export interface GeneResult {
  * Response structure for gene search operations
  * Contains paginated results and metadata
  */
-export interface GeneSearchResult {
+export interface GeneSearchResponse {
   /** Array of genetic variants matching the search criteria */
   genes: GeneResult[];
   
